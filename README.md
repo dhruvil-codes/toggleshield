@@ -4,8 +4,8 @@ When a new feature breaks, ToggleShield switches its Flagsmith flag off so custo
 
 Built for [Flagsmith Toggle Wars 2026](https://www.wemakedevs.org/hackathons/flagsmith), Track 02: AI Agents and Feature Flags.
 
-- Landing page with the live demo: `/`
-- Full-screen demo: `/app`
+- Live site: https://toggleshield.vercel.app
+- Full-screen demo: https://toggleshield.vercel.app/app
 
 ## The story in one minute
 
@@ -70,7 +70,7 @@ Serverless functions do not share memory, so the failure count needs a small sha
 # five of these switch v2_checkout off
 curl -X POST http://localhost:4321/api/checkout -H "Content-Type: application/json" -d '{"simulate_outage":true}'
 curl http://localhost:4321/api/status
-curl -X POST http://localhost:4321/api/restore
+curl -X POST http://localhost:4321/api/restore -H "Content-Type: application/json" -d '{}'
 ```
 
 ## Setup
