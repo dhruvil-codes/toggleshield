@@ -31,3 +31,6 @@ skills-lock.json
 
 # unused design kit assets (site uses public/site.css only)
 public/assets/
+
+.vercel
+.env*
