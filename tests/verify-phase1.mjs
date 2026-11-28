@@ -38,6 +38,7 @@ async function verifyFlagsmithClientUnit() {
 
     let remoteEnabled = true;
     let edgeStale = false;
+    let futureMissing = false;
 
     globalThis.fetch = async (url, init = {}) => {
       const method = init.method ?? 'GET';
@@ -66,6 +67,17 @@ async function verifyFlagsmithClientUnit() {
               feature: { id: 1, name: MOCK_FEATURE_NAME },
             },
           ]),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+
+      if (method === 'PATCH' && String(url).includes('/__future__/')) {
+        if (futureMissing) {
+          return new Response(JSON.stringify({ detail: 'Not found.' }), { status: 404 });
+        }
+        remoteEnabled = Boolean(body?.environment_default?.enabled);
+        return new Response(
+          JSON.stringify({ environment_default: { enabled: remoteEnabled }, segment_overrides: [] }),
           { status: 200, headers: { 'Content-Type': 'application/json' } },
         );
       }
@@ -100,14 +112,15 @@ async function verifyFlagsmithClientUnit() {
     assert.equal(typeof updateDisable.durationMs, 'number');
     assert.ok(updateDisable.durationMs >= 0);
 
+    // Feature ID 1 comes from the Edge API read above; the __future__ endpoint works with Feature Versioning v2.
     assert.equal(
       recordedRequests[1].url,
-      `https://api.flagsmith.com/api/v1/environments/${MOCK_ENV_KEY}/featurestates/${MOCK_FEATURE_ID}/`,
+      `https://api.flagsmith.com/api/__future__/environments/${MOCK_ENV_KEY}/features/1/`,
     );
     assert.equal(recordedRequests[1].method, 'PATCH');
     assert.equal(recordedRequests[1].headers['Authorization'], `Api-Key ${MOCK_SERVER_KEY}`);
     assert.equal(recordedRequests[1].headers['Content-Type'], 'application/json');
-    assert.deepEqual(recordedRequests[1].body, { enabled: false });
+    assert.deepEqual(recordedRequests[1].body, { environment_default: { enabled: false } });
 
     const stateAfterDisable = await getFeatureState();
     assert.equal(stateAfterDisable.enabled, false);
@@ -118,19 +131,25 @@ async function verifyFlagsmithClientUnit() {
     assert.equal((await getFeatureState()).enabled, true, 'write-through should mask stale Edge read');
     edgeStale = false;
 
+    // Flagsmith without the __future__ endpoints: fall back to the classic feature-state PATCH.
     // Without FLAGSMITH_FEATURE_ID, the environment-level feature state ID is looked up by name.
     delete process.env.FLAGSMITH_FEATURE_ID;
+    futureMissing = true;
     recordedRequests.length = 0;
-    await updateFeatureState(false);
-    assert.equal(
-      recordedRequests[0].url,
-      `https://api.flagsmith.com/api/v1/environments/${MOCK_ENV_KEY}/featurestates/?feature_name=${MOCK_FEATURE_NAME}`,
-    );
-    assert.equal(recordedRequests[0].headers['Authorization'], `Api-Key ${MOCK_SERVER_KEY}`);
+    const fallbackWrite = await updateFeatureState(false);
+    assert.equal(fallbackWrite.newState, false);
+    assert.match(recordedRequests[0].url, /\/api\/__future__\/environments\//);
     assert.equal(
       recordedRequests[1].url,
+      `https://api.flagsmith.com/api/v1/environments/${MOCK_ENV_KEY}/featurestates/?feature_name=${MOCK_FEATURE_NAME}`,
+    );
+    assert.equal(recordedRequests[1].headers['Authorization'], `Api-Key ${MOCK_SERVER_KEY}`);
+    assert.equal(
+      recordedRequests[2].url,
       `https://api.flagsmith.com/api/v1/environments/${MOCK_ENV_KEY}/featurestates/555/`,
     );
+    assert.deepEqual(recordedRequests[2].body, { enabled: false });
+    assert.equal(remoteEnabled, false);
 
     console.log('  PASS: Default Flagsmith Edge & Management URLs, headers, payloads, and timing verified.');
   } finally {
@@ -177,6 +196,27 @@ function startMockFlagsmithServer() {
           },
         ]),
       );
+      return;
+    }
+
+    // Management API (works with Feature Versioning v2): PATCH /api/__future__/environments/:envKey/features/:featureId/
+    if (req.method === 'PATCH' && reqUrl.pathname === `/api/__future__/environments/${MOCK_ENV_KEY}/features/1/`) {
+      if (req.headers['authorization'] !== `Api-Key ${MOCK_SERVER_KEY}`) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ detail: 'Invalid Authorization Api-Key' }));
+        return;
+      }
+      let rawBody = '';
+      req.on('data', (chunk) => {
+        rawBody += chunk;
+      });
+      req.on('end', () => {
+        const parsed = JSON.parse(rawBody || '{}');
+        flagEnabled = Boolean(parsed.environment_default?.enabled);
+        patchHistory.push({ enabled: flagEnabled });
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ environment_default: { enabled: flagEnabled }, segment_overrides: [] }));
+      });
       return;
     }
 

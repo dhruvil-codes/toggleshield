@@ -15,6 +15,7 @@ const WRITE_THROUGH_KEY = 'ts:live:write-through';
 
 const store = globalThis as typeof globalThis & {
   __toggleshieldFeatureStateId?: string;
+  __toggleshieldFeatureId?: string;
 };
 
 export type CheckoutPath = 'v2_smart_checkout' | 'v1_legacy_checkout';
@@ -67,6 +68,7 @@ interface FlagsmithFeatureStateRecord {
 
 interface FlagsmithPatchResponse {
   enabled?: boolean;
+  environment_default?: { enabled?: boolean };
 }
 
 export class FlagsmithError extends Error {
@@ -114,6 +116,10 @@ function roundMs(durationMs: number): number {
 
 function adminApiBase(): string {
   return (readEnv('FLAGSMITH_ADMIN_API_URL') ?? DEFAULT_ADMIN_API_BASE).replace(/\/+$/, '');
+}
+
+function futureApiBase(): string {
+  return adminApiBase().replace(/\/v1$/, '/__future__');
 }
 
 export function getFeatureName(): string {
@@ -218,6 +224,7 @@ export async function getFeatureState(ctx: FlagContext = defaultContext()): Prom
     (item) => item?.feature?.name === featureName,
   );
   let enabled = Boolean(matchedFlag?.enabled);
+  if (matchedFlag?.feature?.id !== undefined) store.__toggleshieldFeatureId = String(matchedFlag.feature.id);
 
   // Kept in the shared store so every server instance follows the last write, not only the one that made it.
   const pending = await kv().get(WRITE_THROUGH_KEY);
@@ -275,6 +282,37 @@ async function resolveFeatureStateId(serverKey: string, envKey: string): Promise
   return store.__toggleshieldFeatureStateId;
 }
 
+/** The Edge API read already carries the feature ID; read once more only if nothing has read it yet. */
+async function resolveFeatureId(): Promise<string> {
+  if (!store.__toggleshieldFeatureId) await getFeatureState({ sandbox: false, scope: '' });
+  if (!store.__toggleshieldFeatureId) {
+    throw new FlagsmithError(
+      `Feature '${getFeatureName()}' was not found in this Flagsmith environment. Create it first.`,
+      502,
+    );
+  }
+  return store.__toggleshieldFeatureId;
+}
+
+async function managementPatch(url: string, serverKey: string, body: unknown): Promise<Response> {
+  try {
+    return await fetch(url, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Api-Key ${serverKey}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify(body),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unknown network error';
+    throw new FlagsmithError(`Failed to reach Flagsmith Management API: ${message}`, 502);
+  }
+}
+
 /**
  * Updates the target feature state via the Flagsmith Management API (PATCH).
  */
@@ -296,28 +334,26 @@ export async function updateFeatureState(
 
   const serverKey = requireEnv('FLAGSMITH_SERVER_KEY');
   const envKey = requireEnv('FLAGSMITH_ENV_KEY');
-  const featureStateId = await resolveFeatureStateId(serverKey, envKey);
-
-  const url = `${adminApiBase()}/environments/${encodeURIComponent(envKey)}/featurestates/${encodeURIComponent(featureStateId)}/`;
+  const featureId = await resolveFeatureId();
 
   const startedAt = performance.now();
-  let response: Response;
+  // The __future__ endpoint works whether or not the environment uses Feature Versioning v2;
+  // the classic feature-state PATCH is rejected with HTTP 400 on v2 environments.
+  let response = await managementPatch(
+    `${futureApiBase()}/environments/${encodeURIComponent(envKey)}/features/${encodeURIComponent(featureId)}/`,
+    serverKey,
+    { environment_default: { enabled } },
+  );
 
-  try {
-    response = await fetch(url, {
-      method: 'PATCH',
-      headers: {
-        Authorization: `Api-Key ${serverKey}`,
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-      },
-      body: JSON.stringify({ enabled }),
-      cache: 'no-store',
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown network error';
-    throw new FlagsmithError(`Failed to reach Flagsmith Management API: ${message}`, 502);
+  if (response.status === 404 || response.status === 405) {
+    // Older or self-hosted Flagsmith without the __future__ endpoints.
+    await response.body?.cancel();
+    const featureStateId = await resolveFeatureStateId(serverKey, envKey);
+    response = await managementPatch(
+      `${adminApiBase()}/environments/${encodeURIComponent(envKey)}/featurestates/${encodeURIComponent(featureStateId)}/`,
+      serverKey,
+      { enabled },
+    );
   }
 
   const durationMs = roundMs(performance.now() - startedAt);
@@ -340,7 +376,8 @@ export async function updateFeatureState(
     // An empty body on success still means the write was accepted.
   }
 
-  const newState = typeof data?.enabled === 'boolean' ? data.enabled : enabled;
+  const reported = data?.environment_default?.enabled ?? data?.enabled;
+  const newState = typeof reported === 'boolean' ? reported : enabled;
   await kv().set(WRITE_THROUGH_KEY, newState ? '1' : '0', { px: WRITE_THROUGH_TTL_MS });
 
   return {

@@ -347,7 +347,7 @@ export default function Demo() {
           <p className="pane__label">In Flagsmith</p>
           <div className="flag">
             <div className="flag__head">
-              <span className="flag__env">{mode === 'sandbox' ? 'Demo copy' : 'Production'}</span>
+              <span className="flag__env">{mode === 'sandbox' ? 'Demo copy' : 'Real flag'}</span>
               <span className={`tag ${mode === 'live' ? 'tag--live' : ''}`}>{mode === 'live' ? 'Live Flagsmith' : mode === 'sandbox' ? 'Sandbox' : '...'}</span>
             </div>
             <div className="flag__row">

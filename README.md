@@ -34,7 +34,7 @@ The breaker runs on the server, inside `POST /api/checkout`. It works for any tr
    - `FLAGSMITH_SERVER_KEY`: an **Organisation API key** (Organisation settings > API keys). It switches the flag. SDK keys cannot do this.
 4. Run `npm run dev`. The demo shows a **Live Flagsmith** tag and a link to the dashboard.
 
-`FLAGSMITH_FEATURE_ID` is optional. If it is empty, the server looks up the feature state for `FLAGSMITH_FEATURE_NAME` on the first switch and caches it.
+Switches go through Flagsmith's `PATCH /api/__future__/environments/{env}/features/{id}/` endpoint, which works whether or not the environment uses Feature Versioning v2 (on by default for new projects; the older feature-state endpoint returns HTTP 400 there). The feature ID comes from the Edge API read, so there is nothing to configure. If a Flagsmith server has no `__future__` endpoints, the server falls back to the older endpoint. `FLAGSMITH_FEATURE_ID` (optional) is only used for that fallback: it is the feature state ID, looked up by name when empty.
 
 The Edge API is served from a CDN and can return the old value for a few seconds after a switch. The server trusts its own last write for 20 seconds so checkouts follow the switch right away.
 
