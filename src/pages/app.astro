@@ -1,0 +1,16 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Demo from '../components/Demo.tsx';
+
+export const prerender = true;
+---
+
+<Layout title="ToggleShield live demo" minimal>
+  <section class="app" aria-labelledby="app-h">
+    <header class="app__head">
+      <h1 id="app-h">ToggleShield live demo</h1>
+      <p class="muted">Break the new checkout, watch the agent switch <code>v2_checkout</code> off in Flagsmith, then switch it back on yourself.</p>
+    </header>
+    <Demo client:load />
+  </section>
+</Layout>

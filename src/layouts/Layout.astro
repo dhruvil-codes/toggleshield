@@ -1,0 +1,120 @@
+---
+interface Props {
+  title?: string;
+  description?: string;
+  /** Full-screen demo on /app: no section rail or footer. */
+  minimal?: boolean;
+}
+
+const {
+  title = 'ToggleShield: switch a broken feature off in Flagsmith, automatically',
+  description = 'ToggleShield watches your checkout. After five failures in a row it switches the feature flag off in Flagsmith, and waits for a person before switching it back on.',
+  minimal = false,
+} = Astro.props;
+
+const home = Astro.url.pathname === '/' ? '' : '/';
+const nav = [
+  { href: `${home}#try`, label: 'Demo' },
+  { href: `${home}#how`, label: 'How it works' },
+  { href: `${home}#setup`, label: 'Setup' },
+  { href: `${home}#faq`, label: 'FAQ' },
+];
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content="/share.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#f3f2ee" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/site.css" />
+  </head>
+  <body class={minimal ? 'is-minimal' : ''}>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="nav">
+      <div class="nav__in">
+        <a class="logo" href={home || '#main'} aria-label="ToggleShield home">
+          <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 2.5 4 5.6v6.1c0 4.9 3.4 8.6 8 9.8 4.6-1.2 8-4.9 8-9.8V5.6L12 2.5Z" fill="currentColor" />
+            <rect x="7.5" y="9.5" width="9" height="5" rx="2.5" fill="#f3f2ee" />
+            <circle cx="14" cy="12" r="1.6" fill="#cc3d00" />
+          </svg>
+          ToggleShield
+        </a>
+        <nav class="nav__links" aria-label="Main">
+          {nav.map((n) => <a href={n.href}>{n.label}</a>)}
+        </nav>
+        <div class="nav__end">
+          <a class="link nav__docs" href="https://docs.flagsmith.com/" target="_blank" rel="noreferrer">Flagsmith docs</a>
+          <a class="btn btn--secondary btn--sm" href={minimal ? '/' : `${home}#try`}>{minimal ? 'Back to site' : 'Try the demo'}</a>
+        </div>
+      </div>
+      {!minimal && <span class="progress" aria-hidden="true"></span>}
+    </header>
+
+    {!minimal && <p class="rail" aria-hidden="true"><span class="rail__n">00</span>/<span class="rail__t">04</span>]</p>}
+
+    <main id="main" class="frame">
+      <slot />
+    </main>
+
+    {
+      !minimal && (
+        <footer class="foot">
+          <div class="foot__in">
+            <span class="logo logo--sm">ToggleShield</span>
+            <nav class="foot__links" aria-label="Footer">
+              <a href="/app">Full-screen demo</a>
+              <a href="/api/status">Status JSON</a>
+              <a href="https://docs.flagsmith.com/" target="_blank" rel="noreferrer">Flagsmith docs</a>
+              <a href="https://www.wemakedevs.org/hackathons/flagsmith" target="_blank" rel="noreferrer">Toggle Wars 2026</a>
+            </nav>
+          </div>
+        </footer>
+      )
+    }
+
+    {
+      !minimal && (
+        <script is:inline>
+          (() => {
+            const bar = document.querySelector('.progress');
+            const n = document.querySelector('.rail__n');
+            const t = document.querySelector('.rail__t');
+            const secs = [...document.querySelectorAll('[data-n]')];
+            if (t) t.textContent = String(secs.length).padStart(2, '0');
+            const onScroll = () => {
+              const max = document.documentElement.scrollHeight - innerHeight;
+              if (bar) bar.style.transform = `scaleX(${max > 0 ? scrollY / max : 0})`;
+              let cur = '00';
+              for (const s of secs) if (s.getBoundingClientRect().top < innerHeight * 0.45) cur = s.dataset.n;
+              if (n) n.textContent = cur;
+            };
+            addEventListener('scroll', onScroll, { passive: true });
+            onScroll();
+            document.querySelectorAll('[data-copy]').forEach((b) =>
+              b.addEventListener('click', async () => {
+                try {
+                  await navigator.clipboard.writeText(b.getAttribute('data-copy'));
+                  b.textContent = 'Copied';
+                  setTimeout(() => (b.textContent = 'Copy'), 1400);
+                } catch {}
+              }),
+            );
+          })();
+        </script>
+      )
+    }
+  </body>
+</html>

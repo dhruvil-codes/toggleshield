@@ -1,0 +1,167 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Demo from '../components/Demo.tsx';
+
+export const prerender = true;
+
+const steps = [
+  {
+    title: 'Create the flag',
+    body: 'In Flagsmith, create a boolean flag named v2_checkout and switch it on.',
+    code: 'v2_checkout  ·  boolean  ·  on',
+  },
+  {
+    title: 'Add two keys',
+    body: 'The environment key reads the flag. An organisation API key lets the agent switch it.',
+    code: 'FLAGSMITH_ENV_KEY=...\nFLAGSMITH_SERVER_KEY=...',
+  },
+  {
+    title: 'Run it',
+    body: 'Without keys it runs in sandbox mode, so you can try it first.',
+    code: 'npm install && npm run dev',
+  },
+  {
+    title: 'Break a checkout',
+    body: 'Send five of these. The flag goes off in your Flagsmith dashboard.',
+    code: `curl -X POST localhost:4321/api/checkout \\\n  -d "simulate_outage=true"`,
+  },
+];
+
+const faq = [
+  {
+    q: 'Is the flag real?',
+    a: 'With keys set, yes. Every checkout reads v2_checkout from the Flagsmith Edge API, and the switch-off is a Flagsmith Management API call you can watch happen in the dashboard. Without keys the demo runs in sandbox mode and the flag lives in server memory. The demo shows which mode it is in.',
+  },
+  {
+    q: 'What does the agent do on its own?',
+    a: 'One thing. It counts failed checkouts on the new version and switches the flag off after five in a row. A success in between resets the count.',
+  },
+  {
+    q: 'Where does it stop and ask?',
+    a: 'Switching the flag back on. The agent never does that by itself, so a half-fixed feature cannot flap on and off in front of customers.',
+  },
+  {
+    q: 'What if someone switches it on in Flagsmith directly?',
+    a: 'The agent sees the next checkout on v2 and stops waiting. If that version fails five more times, it switches off again.',
+  },
+  {
+    q: 'What are the limits?',
+    a: 'The failure count lives in server memory, so each server instance counts on its own. That is fine for one app server or a demo. A larger setup would keep the count in Redis or similar.',
+  },
+];
+---
+
+<Layout>
+  <section class="hero" aria-labelledby="hero-h">
+    <a class="badge" href="https://www.wemakedevs.org/hackathons/flagsmith" target="_blank" rel="noreferrer">
+      <span class="badge__dot" aria-hidden="true"></span>Flagsmith Toggle Wars 2026 · Track 02, AI agents
+    </a>
+    <h1 id="hero-h">When a new feature breaks,<br />switch it off. <span class="dim">Before customers notice.</span></h1>
+    <p class="lead">
+      ToggleShield watches your checkout. After five failures in a row it switches the feature flag off in
+      Flagsmith, so customers get the old version that works. Switching it back on waits for a person.
+    </p>
+    <div class="btns">
+      <a class="btn btn--primary" href="#try">Try the live demo</a>
+      <a class="btn btn--secondary" href="#how">How it works</a>
+    </div>
+    <ul class="facts">
+      <li>Uses the Flagsmith API</li>
+      <li>Off in under 100 ms</li>
+      <li>A person switches it back on</li>
+      <li>Runs without keys in sandbox mode</li>
+    </ul>
+  </section>
+
+  <section class="sec" id="demo" data-n="01" aria-labelledby="demo-h">
+    <header class="sec__head">
+      <p class="eyebrow">Live demo</p>
+      <h2 id="demo-h">Break the checkout. <span class="dim">Watch the agent fix it.</span></h2>
+      <p class="lead">Shoppers check out on their own every second. Click one button to make the new checkout fail, then watch the store, the flag and the agent log.</p>
+    </header>
+    <div id="try"><Demo client:load /></div>
+  </section>
+
+  <section class="sec" id="how" data-n="02" aria-labelledby="how-h">
+    <header class="sec__head">
+      <p class="eyebrow">How it works</p>
+      <h2 id="how-h">Three steps. <span class="dim">Only the last one needs you.</span></h2>
+    </header>
+    <div class="how">
+      <article class="card">
+        <div class="card__art">
+          <span class="chip chip--ok">✓ paid</span><span class="chip chip--ok">✓ paid</span><span class="chip chip--bad">✕ failed</span>
+        </div>
+        <p class="card__n">01</p>
+        <h3>It watches</h3>
+        <p>Every checkout asks Flagsmith which version to serve, then reports whether the payment went through.</p>
+      </article>
+      <article class="card">
+        <div class="card__art"><code class="mono">PATCH v2_checkout<br />enabled: false</code></div>
+        <p class="card__n">02</p>
+        <h3>It switches the flag off</h3>
+        <p>After five failures in a row, the agent sends one call to the Flagsmith API. The next customer gets the old checkout.</p>
+      </article>
+      <article class="card">
+        <div class="card__art"><span class="fake-btn">I fixed it, switch v2 back on</span></div>
+        <p class="card__n">03</p>
+        <h3>It asks you</h3>
+        <p>The flag stays off until a person fixes the problem and approves switching it back on.</p>
+      </article>
+    </div>
+    <dl class="stats">
+      <div><dt>5</dt><dd>failures in a row to trip</dd></div>
+      <div><dt>1</dt><dd>Flagsmith API call to switch off</dd></div>
+      <div><dt>0</dt><dd>times it switches back on by itself</dd></div>
+    </dl>
+  </section>
+
+  <section class="sec sec--dark" id="setup" data-n="03" aria-labelledby="setup-h">
+    <header class="sec__head">
+      <p class="eyebrow">Setup</p>
+      <h2 id="setup-h">Point it at your Flagsmith. <span class="dim">Four steps.</span></h2>
+    </header>
+    <ol class="setup">
+      {
+        steps.map((s, i) => (
+          <li class="setup__step">
+            <span class="setup__n">{String(i + 1).padStart(2, '0')}</span>
+            <div class="setup__body">
+              <h3>{s.title}</h3>
+              <p>{s.body}</p>
+              <div class="cmd">
+                <pre>{s.code}</pre>
+                <button class="cmd__copy" type="button" data-copy={s.code.replace(/\\\n\s*/g, '')}>Copy</button>
+              </div>
+            </div>
+          </li>
+        ))
+      }
+    </ol>
+  </section>
+
+  <section class="sec" id="faq" data-n="04" aria-labelledby="faq-h">
+    <header class="sec__head">
+      <p class="eyebrow">FAQ</p>
+      <h2 id="faq-h">Straight answers. <span class="dim">Including the limits.</span></h2>
+    </header>
+    <div class="faq">
+      {
+        faq.map((f) => (
+          <details>
+            <summary>{f.q}</summary>
+            <p>{f.a}</p>
+          </details>
+        ))
+      }
+    </div>
+  </section>
+
+  <section class="closing" aria-labelledby="close-h">
+    <h2 id="close-h">Let the agent take the 2 a.m. failure. <span class="dim">You decide in the morning.</span></h2>
+    <div class="btns">
+      <a class="btn btn--primary" href="#try">Try the live demo</a>
+      <a class="btn btn--secondary" href="/app">Open full screen</a>
+    </div>
+  </section>
+</Layout>
