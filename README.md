@@ -1,8 +1,28 @@
-# ToggleShield
+# 🛡️ ToggleShield
+
+> **Autonomous Incident Containment & Circuit Breaker for Feature Flags**
 
 When a new feature breaks, ToggleShield switches its Flagsmith flag off so customers get the old version that works. Switching it back on waits for a person.
 
-Built for [Flagsmith Toggle Wars 2026](https://www.wemakedevs.org/hackathons/flagsmith), Track 02: AI Agents and Feature Flags.
+Built for [Flagsmith Toggle Wars 2026](https://www.wemakedevs.org/hackathons/flagsmith). Entered in:
+- 🏆 **Track 02: AI Agents and Feature Flags** (Interactive Web App & Circuit Breaker)
+- 🏆 **Track 04: Flagsmith Agent Skills** (Official Agent Skill: [`skills/put-out-the-fire/SKILL.md`](skills/put-out-the-fire/SKILL.md))
+
+## Features
+1. **Fast Incident Containment:** Flips the Flagsmith flag to `false` when 5 consecutive errors occur, and logs how long the Flagsmith call took.
+2. **Zero-Downtime Fallback:** Instant graceful degradation from `v2_smart_checkout` to `v1_legacy_checkout`.
+3. **Human-in-the-Loop Restoration:** Requires human sign-off before re-enabling the feature.
+4. **Agent Skill Specification:** Packaged CLI skill under `skills/put-out-the-fire/` for autonomous coding agents.
+
+## Agent Skill (Track 04)
+
+`skills/put-out-the-fire/` is an [Agent Skill](https://agentskills.io) that takes a coding agent through a full incident with the [Flagsmith CLI v2](https://github.com/Flagsmith/flagsmith-cli): find the flag in code, `flagsmith flag get`, `flagsmith flag disable --yes`, read the state back, check the fallback path, and append a report to `INCIDENT_LOG.md`. It only ever switches flags off; switching back on is left to a person.
+
+```bash
+cp -r skills/put-out-the-fire ~/.claude/skills/        # or your agent's skills folder
+npm run dev                                             # in another terminal
+bash skills/put-out-the-fire/scripts/fire-drill.sh      # rehearse the loop against the local app
+```
 
 - Live site: https://toggleshield.vercel.app
 - Full-screen demo: https://toggleshield.vercel.app/app
@@ -12,19 +32,20 @@ Built for [Flagsmith Toggle Wars 2026](https://www.wemakedevs.org/hackathons/fla
 A shop ships a new checkout (v2) behind the Flagsmith flag `v2_checkout`. The old checkout (v1) still works.
 
 1. **It watches.** Every checkout reads `v2_checkout` from the Flagsmith Edge API. On means v2, off means v1. The server counts failed v2 checkouts in a row. Any v2 success resets the count.
-2. **It switches the flag off.** On the 5th failure in a row, the server sends one `PATCH` to the Flagsmith Management API with `{"enabled": false}`. The next customer gets v1. Nobody is paged.
+2. **It switches the flag off.** On the 5th failure in a row, the server sends one `PATCH` to the Flagsmith Management API that switches the environment default off. The next customer gets v1. Nobody is paged.
 3. **It asks you.** The agent never switches the flag back on. A person fixes the problem and clicks **I fixed it, switch v2 back on**, which calls `POST /api/restore`.
 
 The breaker runs on the server, inside `POST /api/checkout`. It works for any traffic, including `curl`, with no browser open.
 
 ## Demo script (for the video)
 
-1. Open `/` and scroll to the demo. Shoppers check out on their own; each order shows up under the store.
+1. Open `/app?owner=<TOGGLESHIELD_OWNER_KEY>` next to the Flagsmith Features page. The tag says **Live Flagsmith**; handwritten notes explain each part (**Hide notes** removes them). Shoppers check out on their own.
 2. Click **Break the new checkout**. Orders start failing on v2, and the "Failed in a row" counter fills up.
-3. At 5 of 5, the store switches to the old checkout, the `v2_checkout` switch turns off, and the agent log shows how long the Flagsmith call took. In live mode, show the flag going off in the Flagsmith dashboard.
+3. At 5 of 5, the store switches to the old checkout, the `v2_checkout` switch turns off, and the agent log shows how long the Flagsmith call took. Refresh the Flagsmith dashboard: the flag is off there too.
 4. Orders go through again on v1.
-5. Click **I fixed it, switch v2 back on**. The flag turns on and the new checkout comes back.
+5. Click **I fixed it, switch v2 back on**. The flag turns on in Flagsmith and the new checkout comes back.
 
+The payment failure is simulated; the flag switch is a real Flagsmith Management API call. Public visitors get a private sandbox copy of the flag, so they cannot switch the owner's real flag.
 ## Live mode (real Flagsmith)
 
 1. Create a free account at [app.flagsmith.com](https://app.flagsmith.com/).

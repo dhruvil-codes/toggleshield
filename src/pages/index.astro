@@ -12,7 +12,7 @@ const steps = [
   },
   {
     title: 'Add two keys',
-    body: 'The environment key reads the flag. An organisation API key lets the agent switch it.',
+    body: 'FLAGSMITH_ENV_KEY is the client-side key from SDK Keys; it reads the flag. FLAGSMITH_SERVER_KEY is an Organisation API key (not the ser. key); it switches the flag.',
     code: 'FLAGSMITH_ENV_KEY=...\nFLAGSMITH_SERVER_KEY=...',
   },
   {
@@ -23,14 +23,14 @@ const steps = [
   {
     title: 'Break a checkout',
     body: 'Send five of these. The flag goes off in your Flagsmith dashboard.',
-    code: `curl -X POST localhost:4321/api/checkout \\\n  -d "simulate_outage=true"`,
+    code: `curl -X POST localhost:4321/api/checkout \\\n  -H "Content-Type: application/json" \\\n  -d '{"simulate_outage":true}'`,
   },
 ];
 
 const faq = [
   {
     q: 'Is the flag real?',
-    a: 'With keys set, yes. Every checkout reads v2_checkout from the Flagsmith Edge API, and the switch-off is a Flagsmith Management API call you can watch happen in the dashboard. Without keys the demo runs in sandbox mode and the flag lives in server memory. The demo shows which mode it is in.',
+    a: 'Yes for the owner. Every checkout reads v2_checkout from the Flagsmith Edge API, and the switch-off is a Flagsmith Management API call you can watch happen in the dashboard. On this public site, visitors get a private copy of the flag (tagged Sandbox), so strangers cannot switch the owner\'s real flag. The demo video shows the real one going off. Run it with your own keys and it switches yours.',
   },
   {
     q: 'What does the agent do on its own?',
@@ -45,8 +45,12 @@ const faq = [
     a: 'The agent sees the next checkout on v2 and stops waiting. If that version fails five more times, it switches off again.',
   },
   {
+    q: 'Can a coding agent do this from the terminal?',
+    a: 'Yes. The repo ships an Agent Skill, skills/put-out-the-fire, that walks an agent such as Claude Code through the same incident with the Flagsmith CLI: find the flag in code, read it, flagsmith flag disable, read it back, check the fallback, write an incident log. It also only switches flags off.',
+  },
+  {
     q: 'What are the limits?',
-    a: 'The failure count lives in server memory, so each server instance counts on its own. That is fine for one app server or a demo. A larger setup would keep the count in Redis or similar.',
+    a: 'Without a shared store, each server instance keeps its own failure count, which is fine for one app server or a demo. Set Upstash Redis credentials and every instance shares the count, the lock that stops a double switch-off, and the event log. The threshold is fixed at five.',
   },
 ];
 ---
@@ -54,7 +58,7 @@ const faq = [
 <Layout>
   <section class="hero" aria-labelledby="hero-h">
     <a class="badge" href="https://www.wemakedevs.org/hackathons/flagsmith" target="_blank" rel="noreferrer">
-      <span class="badge__dot" aria-hidden="true"></span>Flagsmith Toggle Wars 2026 · Track 02, AI agents
+      <span class="badge__dot" aria-hidden="true"></span>Flagsmith Toggle Wars 2026 · Tracks 02 and 04
     </a>
     <h1 id="hero-h">When a new feature breaks,<br />switch it off. <span class="dim">Before customers notice.</span></h1>
     <p class="lead">
@@ -67,7 +71,7 @@ const faq = [
     </div>
     <ul class="facts">
       <li>Uses the Flagsmith API</li>
-      <li>Off in under 100 ms</li>
+      <li>Off in under a second</li>
       <li>A person switches it back on</li>
       <li>Runs without keys in sandbox mode</li>
     </ul>
@@ -77,7 +81,7 @@ const faq = [
     <header class="sec__head">
       <p class="eyebrow">Live demo</p>
       <h2 id="demo-h">Break the checkout. <span class="dim">Watch the agent fix it.</span></h2>
-      <p class="lead">Shoppers check out on their own every second. Click one button to make the new checkout fail, then watch the store, the flag and the agent log.</p>
+      <p class="lead">Shoppers check out on their own every couple of seconds. Click one button to make the new checkout fail, then watch the store, the flag and the agent log.</p>
     </header>
     <div id="try"><Demo client:load /></div>
   </section>

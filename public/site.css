@@ -141,8 +141,8 @@ h3 { font-size: 18px; line-height: 1.3; font-weight: 600; letter-spacing: -.01em
 .browser__bar { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--line); background: #f7f6f2; }
 .browser__dots { display: inline-flex; gap: 5px; }
 .browser__dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--line-2); }
-.browser__url { font: 12px var(--mono); color: var(--muted); }
-.ver { margin-left: auto; font: 500 11px/1 var(--mono); padding: 5px 8px; border-radius: 999px; }
+.browser__url { font: 12px var(--mono); color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ver { white-space: nowrap; flex: none; margin-left: auto; font: 500 11px/1 var(--mono); padding: 5px 8px; border-radius: 999px; }
 .ver--v2 { background: var(--accent-soft); color: var(--accent-2); }
 .ver--v1 { background: #ecebe6; color: var(--ink-2); }
 .shop { padding: 18px; display: grid; gap: 10px; min-height: 252px; align-content: start; animation: flip-in .35s var(--ease); }
@@ -274,7 +274,10 @@ h3 { font-size: 18px; line-height: 1.3; font-weight: 600; letter-spacing: -.01em
 .note__arrow { flex: none; transform: translateY(10px); }
 .note--up { justify-content: flex-end; margin: 0; transform: rotate(1deg); transform-origin: right top; }
 .note--up .note__arrow { order: 2; transform: scaleY(-1) translateY(6px); }
-.demo__note { padding: 6px 20px 8px; background: var(--card); border-bottom: 1px solid var(--line); }
+.flag__owner { justify-self: start; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; font-size: 13px; color: var(--muted); }
+.flag__owner:hover { color: var(--ink); }
+/* Right padding puts the arrow tip under the primary button, not the Reset button beside it. */
+.demo__note { padding: 6px 150px 8px 20px; background: var(--card); border-bottom: 1px solid var(--line); }
 .notes-off .note, .notes-off .demo__note { display: none; }
 
 /* ---------------------------------------------------------------- motion */
@@ -303,6 +306,7 @@ h3 { font-size: 18px; line-height: 1.3; font-weight: 600; letter-spacing: -.01em
   .demo__top { padding: 12px; }
   .demo__actions { width: 100%; }
   .demo__actions .btn--primary { flex: 1; }
+  .demo__note { padding: 6px 110px 8px 12px; }
   .pane { padding: 16px; }
   .setup { padding: 4px 16px; }
   .setup__step { grid-template-columns: 1fr; gap: 10px; }

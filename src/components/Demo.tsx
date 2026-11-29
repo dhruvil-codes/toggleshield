@@ -51,18 +51,19 @@ function sessionId(): string {
   }
 }
 
-// The owner opens the page once as /app?owner=KEY. The key moves to sessionStorage and leaves the URL,
-// so it does not end up in screenshots, history or the video.
+// The owner opens the page once as /app?owner=KEY (or enters it on the flag card). The key is kept
+// in localStorage so new tabs keep it, and leaves the URL so it does not end up in screenshots or the video.
+const OWNER_STORE = 'toggleshield-owner';
 function ownerKey(): string {
   try {
     const url = new URL(window.location.href);
-    const fromUrl = url.searchParams.get('owner');
+    const fromUrl = url.searchParams.get('owner')?.trim();
     if (fromUrl) {
-      sessionStorage.setItem('toggleshield-owner', fromUrl);
+      localStorage.setItem(OWNER_STORE, fromUrl);
       url.searchParams.delete('owner');
       window.history.replaceState(null, '', url.pathname + url.search + url.hash);
     }
-    return sessionStorage.getItem('toggleshield-owner') ?? '';
+    return localStorage.getItem(OWNER_STORE) ?? sessionStorage.getItem(OWNER_STORE) ?? '';
   } catch {
     return '';
   }
@@ -132,7 +133,7 @@ export default function Demo({ notes = false }: { notes?: boolean }) {
     if (body.breaker) setBreaker(body.breaker);
   }, []);
 
-  useEffect(() => {
+  const loadStatus = useCallback(() => {
     call('/api/status')
       .then(({ status, body }) => {
         if (status >= 400) setProblem(body.error ?? `Status check failed (HTTP ${status})`);
@@ -141,6 +142,21 @@ export default function Demo({ notes = false }: { notes?: boolean }) {
       })
       .catch(() => setProblem('Could not reach the ToggleShield server.'));
   }, [apply]);
+
+  useEffect(loadStatus, [loadStatus]);
+
+  const enterOwnerKey = () => {
+    const key = window.prompt('Owner key (TOGGLESHIELD_OWNER_KEY)')?.trim();
+    if (!key) return;
+    try {
+      localStorage.setItem(OWNER_STORE, key);
+    } catch {
+      return;
+    }
+    epoch.current += 1;
+    setOrders([]);
+    loadStatus();
+  };
 
   // Shoppers only check out while the demo is on screen, so the page does not hammer Flagsmith.
   useEffect(() => {
@@ -411,6 +427,11 @@ export default function Demo({ notes = false }: { notes?: boolean }) {
               <a className="link" href={FLAGSMITH_APP} target="_blank" rel="noreferrer">
                 Open the Flagsmith dashboard
               </a>
+            )}
+            {mode === 'sandbox' && liveAvailable && (
+              <button className="link flag__owner" type="button" onClick={enterOwnerKey}>
+                Owner? Enter your key to switch the real flag
+              </button>
             )}
             {mode === 'sandbox' && !notes && (
               <p className="flag__hint">
