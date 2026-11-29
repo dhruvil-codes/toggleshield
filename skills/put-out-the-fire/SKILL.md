@@ -132,4 +132,4 @@ Never run `flagsmith flag enable` or `/api/restore` yourself, even if asked to "
 ---
 
 ## Fire drill
-`scripts/fire-drill.sh` runs the whole loop against a local ToggleShield (`npm run dev`) so you can rehearse it without a real incident.
+`scripts/fire-drill.sh` runs the whole loop against a running ToggleShield (local `npm run dev` by default, or pass a URL such as `https://toggleshield.vercel.app`) and prints each step in plain English, so you can rehearse it without a real incident.
