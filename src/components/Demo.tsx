@@ -219,7 +219,12 @@ export default function Demo({ notes = false }: { notes?: boolean }) {
         setBroken(false);
         brokenRef.current = false;
       }
-      const { status, body } = await call('/api/restore', { method: 'POST' });
+      // A JSON body keeps Astro's cross-site form check from rejecting the POST (HTTP 403 on Vercel).
+      const { status, body } = await call('/api/restore', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      });
       epoch.current += 1;
       if (status >= 400) {
         setProblem(body.error ?? `Could not switch ${feature} back on (HTTP ${status})`);
