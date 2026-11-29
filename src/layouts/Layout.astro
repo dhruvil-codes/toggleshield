@@ -39,6 +39,7 @@ const nav = [
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="/site.css" />
+    <slot name="head" />
   </head>
   <body class={minimal ? 'is-minimal' : ''}>
     <a class="skip" href="#main">Skip to content</a>
@@ -52,11 +53,15 @@ const nav = [
           </svg>
           ToggleShield
         </a>
-        <nav class="nav__links" aria-label="Main">
-          {nav.map((n) => <a href={n.href}>{n.label}</a>)}
-        </nav>
+        {
+          !minimal && (
+            <nav class="nav__links" aria-label="Main">
+              {nav.map((n) => <a href={n.href}>{n.label}</a>)}
+            </nav>
+          )
+        }
         <div class="nav__end">
-          <a class="link nav__docs" href="https://docs.flagsmith.com/" target="_blank" rel="noreferrer">Flagsmith docs</a>
+          {!minimal && <a class="link nav__docs" href="https://docs.flagsmith.com/" target="_blank" rel="noreferrer">Flagsmith docs</a>}
           <a class="btn btn--secondary btn--sm" href={minimal ? '/' : `${home}#try`}>{minimal ? 'Back to site' : 'Try the demo'}</a>
         </div>
       </div>

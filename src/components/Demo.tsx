@@ -26,6 +26,7 @@ interface ApiBody {
   path?: Path;
   error?: string;
   breaker?: Breaker;
+  owner?: 'accepted' | 'rejected' | 'none';
 }
 
 const CALM_MS = 1600;
@@ -78,7 +79,26 @@ async function call(url: string, init: RequestInit = {}) {
   return { status: res.status, body };
 }
 
-export default function Demo() {
+function Arrow() {
+  return (
+    <svg className="note__arrow" width="34" height="30" viewBox="0 0 34 30" fill="none" aria-hidden="true">
+      <path d="M3 5c9-2 18 2 22 16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      <path d="M18.5 16.5 25 22l3.5-7.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** Handwritten explainer shown on /app, pointing at the part below it (or above it with `up`). */
+function Note({ children, up = false }: { children: string; up?: boolean }) {
+  return (
+    <p className={`note${up ? ' note--up' : ''}`}>
+      <span>{children}</span>
+      <Arrow />
+    </p>
+  );
+}
+
+export default function Demo({ notes = false }: { notes?: boolean }) {
   const [enabled, setEnabled] = useState(true);
   const [feature, setFeature] = useState('v2_checkout');
   const [mode, setMode] = useState<Mode | null>(null);
@@ -91,6 +111,7 @@ export default function Demo() {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [visible, setVisible] = useState(true);
+  const [ownerRejected, setOwnerRejected] = useState(false);
 
   const root = useRef<HTMLDivElement>(null);
   const brokenRef = useRef(broken);
@@ -115,6 +136,7 @@ export default function Demo() {
     call('/api/status')
       .then(({ status, body }) => {
         if (status >= 400) setProblem(body.error ?? `Status check failed (HTTP ${status})`);
+        setOwnerRejected(body.owner === 'rejected');
         apply(body);
       })
       .catch(() => setProblem('Could not reach the ToggleShield server.'));
@@ -290,11 +312,29 @@ export default function Demo() {
         </div>
       </div>
 
+      {notes && (
+        <div className="demo__note">
+          <Note up>
+            {phase === 'healthy'
+              ? '1. Click this to make the new checkout fail'
+              : phase === 'failing'
+                ? 'Nothing to click. The agent is counting failures'
+                : '4. The agent never switches it back on. You do'}
+          </Note>
+        </div>
+      )}
+
+      {ownerRejected && (
+        <p className="demo__problem">
+          That owner key was not accepted, so this tab uses a private copy of the flag. Copy TOGGLESHIELD_OWNER_KEY exactly and open /app?owner=... again.
+        </p>
+      )}
       {problem && <p className="demo__problem">{problem}</p>}
 
       <div className="demo__body">
         <section className="pane" aria-label="What customers see">
           <p className="pane__label">What customers see</p>
+          {notes && <Note>2. A pretend shop. A shopper pays every 1.6 seconds</Note>}
           <div className="browser">
             <div className="browser__bar">
               <span className="browser__dots" aria-hidden="true"><i /><i /><i /></span>
@@ -345,9 +385,12 @@ export default function Demo() {
 
         <section className="pane" aria-label="In Flagsmith">
           <p className="pane__label">In Flagsmith</p>
+          {notes && (
+            <Note>{mode === 'live' ? '3. The real switch in Flagsmith. The agent flips it' : '3. Your own copy of the Flagsmith switch'}</Note>
+          )}
           <div className="flag">
             <div className="flag__head">
-              <span className="flag__env">{mode === 'sandbox' ? 'Demo copy' : 'Real flag'}</span>
+              <span className="flag__env">{mode === 'sandbox' ? 'Demo copy' : mode === 'live' ? 'Real flag' : 'Flag'}</span>
               <span className={`tag ${mode === 'live' ? 'tag--live' : ''}`}>{mode === 'live' ? 'Live Flagsmith' : mode === 'sandbox' ? 'Sandbox' : '...'}</span>
             </div>
             <div className="flag__row">
@@ -369,7 +412,7 @@ export default function Demo() {
                 Open the Flagsmith dashboard
               </a>
             )}
-            {mode === 'sandbox' && (
+            {mode === 'sandbox' && !notes && (
               <p className="flag__hint">
                 {liveAvailable
                   ? 'This is your own copy of the flag, so you can break things freely. The real Flagsmith flag is only switched by the project owner.'
@@ -378,6 +421,7 @@ export default function Demo() {
             )}
           </div>
 
+          {notes && <Note>5 failures in a row and the agent acts</Note>}
           <div className="meter" aria-label={`${breaker.failures} of ${breaker.threshold} failures in a row`}>
             <span className="meter__label">Failed in a row <small>(off at {breaker.threshold})</small></span>
             <span className="meter__dots">
@@ -389,6 +433,7 @@ export default function Demo() {
               {tripped ? breaker.threshold : breaker.failures}/{breaker.threshold}
             </span>
           </div>
+          {notes && <Note>What the agent did, step by step</Note>}
           <div className="session">
             <div className="session__head">
               <span className="browser__dots" aria-hidden="true"><i /><i /><i /></span>

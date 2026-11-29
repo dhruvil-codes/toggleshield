@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { getBreakerSnapshot } from '../../lib/breaker';
 import { getFeatureState, resolveCheckoutPath } from '../../lib/flagsmith';
-import { errorResponse, jsonResponse, requestContext } from '../../lib/http';
+import { errorResponse, jsonResponse, ownerCheck, requestContext } from '../../lib/http';
 import { kv } from '../../lib/kv';
 
 export const GET: APIRoute = async ({ request }) => {
@@ -17,6 +17,7 @@ export const GET: APIRoute = async ({ request }) => {
         latencyMs: state.latencyMs,
         mode: state.mode,
         liveAvailable: ctx.liveAvailable,
+        owner: ownerCheck(request),
         storage: kv().kind,
         breaker,
         timestamp: new Date().toISOString(),

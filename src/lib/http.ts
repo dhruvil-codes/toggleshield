@@ -27,6 +27,12 @@ export function isOwner(request: Request): boolean {
   return sent !== '' && sameSecret(sent, ownerKey);
 }
 
+/** Lets the demo tell the owner their key was wrong instead of silently falling back to sandbox. */
+export function ownerCheck(request: Request): 'accepted' | 'rejected' | 'none' {
+  if (!request.headers.get('x-toggleshield-owner')?.trim()) return 'none';
+  return isOwner(request) ? 'accepted' : 'rejected';
+}
+
 export interface RequestContext extends FlagContext {
   /** Real Flagsmith keys are configured on the server. */
   liveAvailable: boolean;

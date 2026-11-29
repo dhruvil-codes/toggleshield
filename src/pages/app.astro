@@ -6,11 +6,27 @@ export const prerender = true;
 ---
 
 <Layout title="ToggleShield live demo" minimal>
+  <Fragment slot="head">
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&display=swap" rel="stylesheet" />
+  </Fragment>
   <section class="app" aria-labelledby="app-h">
     <header class="app__head">
-      <h1 id="app-h">ToggleShield live demo</h1>
-      <p class="muted">Break the new checkout, watch the agent switch <code>v2_checkout</code> off in Flagsmith, then switch it back on yourself.</p>
+      <div>
+        <h1 id="app-h">ToggleShield live demo</h1>
+        <p class="muted">Break the new checkout. The agent switches it off in Flagsmith. You switch it back on.</p>
+      </div>
+      <button class="btn btn--secondary btn--sm" type="button" data-notes-toggle aria-pressed="true">Hide notes</button>
     </header>
-    <Demo client:load />
+    <Demo client:load notes />
   </section>
+  <script is:inline>
+    (() => {
+      const b = document.querySelector('[data-notes-toggle]');
+      b?.addEventListener('click', () => {
+        const off = document.body.classList.toggle('notes-off');
+        b.textContent = off ? 'Show notes' : 'Hide notes';
+        b.setAttribute('aria-pressed', String(!off));
+      });
+    })();
+  </script>
 </Layout>
